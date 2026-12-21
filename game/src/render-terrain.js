@@ -254,14 +254,14 @@ function drawLakesAndRunways(ctx, W, H, world, flight, scene, time) {
 // the thing it names.
 export function drawWorldLabels(ctx, W, H, world, flight) {
   const pill = (cx, cy, text, accent) => {
-    ctx.font = "900 19px system-ui, sans-serif";
-    const w = ctx.measureText(text).width + 34;
-    ctx.fillStyle = "rgba(6,20,24,0.88)";
+    ctx.font = "900 16px system-ui, sans-serif";
+    const w = ctx.measureText(text).width + 28;
+    ctx.fillStyle = "rgba(6,20,24,0.82)";
     ctx.strokeStyle = accent; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - 20, w, 40, 11); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - 17, w, 34, 10); ctx.fill(); ctx.stroke();
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffffff";
-    ctx.fillText(text, cx, cy + 7);
+    ctx.fillText(text, cx, cy + 6);
     return w;
   };
   const leader = (x0, y0, x1, y1, accent) => {

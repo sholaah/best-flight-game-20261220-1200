@@ -3,10 +3,10 @@
 
 export function drawSky(ctx, W, H, scene, time, bank) {
   const palettes = {
-    cover: ["#0b2e3d", "#155263", "#c96f2e", "#f4a950"],
-    storm: ["#101820", "#22303c", "#4a4238", "#8a6a3c"],
-    night: ["#050a1c", "#0d1b3a", "#1d3358", "#3c5a86"],
-    menu: ["#0b2e3d", "#17586a", "#d97c33", "#ffc06a"],
+    cover: ["#07202f", "#0f4a5e", "#d96a24", "#ffb84d"],
+    storm: ["#0c141c", "#1c2a36", "#54463a", "#9a743e"],
+    night: ["#040818", "#0a1734", "#1a2f56", "#42649a"],
+    menu: ["#07202f", "#12536a", "#e07c2c", "#ffc96e"],
   };
   const pal = palettes[scene] || palettes.cover;
   const grad = ctx.createLinearGradient(0, 0, 0, H * 0.46);
@@ -79,6 +79,14 @@ export function drawSky(ctx, W, H, scene, time, bank) {
 
   drawCloudBanks(ctx, W, H, scene, time, bank);
   if (scene === "storm") drawRainStreaks(ctx, W, H, time);
+  // Atmospheric haze band on the horizon + corner vignette: depth behind the
+  // hero plane, edges fall away so the terrace wings own the centre.
+  const haze = ctx.createLinearGradient(0, H * 0.34, 0, H * 0.47);
+  haze.addColorStop(0, "rgba(255,190,120,0)");
+  haze.addColorStop(0.6, scene === "night" ? "rgba(120,160,220,0.20)" : "rgba(255,196,130,0.34)");
+  haze.addColorStop(1, "rgba(255,190,120,0)");
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, H * 0.34, W, H * 0.13);
 }
 
 function drawVolcano(ctx, cx, baseY, width, height, scene, time) {

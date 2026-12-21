@@ -7,11 +7,11 @@
 
 export function drawTerraceWingPlane(ctx, W, H, flight, scene, time, pilotColor) {
   const cx = W / 2 + flight.bank * 40;
-  const cy = H * 0.588 - flight.pitch * 22 + Math.sin(time * 2.1) * 3;
+  const cy = H * 0.565 - flight.pitch * 22 + Math.sin(time * 2.1) * 3;
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(flight.bank * 0.26);
-  ctx.scale(1.13, 1.13); // hero sprite: terrace wings are the largest element
+  ctx.scale(1.30, 1.30); // hero sprite: terrace wings span nearly the full frame
 
   // Soft shadow on the golden field below.
   ctx.fillStyle = "rgba(0,24,10,0.42)";
@@ -23,6 +23,7 @@ export function drawTerraceWingPlane(ctx, W, H, flight, scene, time, pilotColor)
   drawEngines(ctx, flight, scene, time);
   drawFuselage(ctx, flight, scene, time, pilotColor);
   drawTail(ctx, scene);
+  if (scene !== "menu") drawMechanicArrows(ctx, scene);
   ctx.restore();
 }
 
@@ -52,8 +53,8 @@ function drawTerraceWing(ctx, side, flight, scene, time) {
   for (let i = steps - 1; i >= 0; i--) {
     const x0 = rootX + (tipX - rootX) * (i / steps);
     const x1 = rootX + (tipX - rootX) * ((i + 1) / steps);
-    const frontY = -66 + i * 27;            // terraces step DOWN toward the tip
-    const chord = 126 - i * 12;             // deep chord: wings dominate frame
+    const frontY = -84 + i * 34;            // terraces step DOWN hard toward the tip
+    const chord = 132 - i * 13;             // deep chord: wings dominate frame
     const backY = frontY + chord;
     const slope = 15;                       // sweep-back across one step
 
@@ -150,10 +151,9 @@ function drawTerraceWing(ctx, side, flight, scene, time) {
     // Contour crop rows + seedling tufts across the whole step.
     drawSeedlings(ctx, x0, x1, frontY, backY, slope, side, scene, i);
 
-    if (i === 2) drawWingFarmer(ctx, (x0 + x1) / 2, frontY + chord * 0.58, 0.95, time);
-    if (i === 4) drawWingFarmer(ctx, (x0 + x1) / 2, frontY + chord * 0.52, 0.7, time + 2);
-    if (i === 3) drawWingHut(ctx, (x0 + x1) / 2, frontY + 30, side);
-    if (i === 1) drawWingPalm(ctx, x0 + (x1 - x0) * 0.22, frontY + 26, side, time);
+    // One tiny farmer per wing for scale; huts/palms removed in v3 — they made
+    // the steps read as billboards instead of one stepped terrace wing.
+    if (i === 3) drawWingFarmer(ctx, (x0 + x1) / 2, frontY + chord * 0.55, 0.62, time);
   }
 
   // Irrigation channel stepping down the front bunds, root to tip.
@@ -164,7 +164,7 @@ function drawTerraceWing(ctx, side, flight, scene, time) {
   for (let i = 0; i < steps; i++) {
     const x0 = rootX + (tipX - rootX) * (i / steps);
     const x1 = rootX + (tipX - rootX) * ((i + 1) / steps);
-    const y = -66 + i * 27 + 8;
+    const y = -84 + i * 34 + 8;
     if (i === 0) ctx.moveTo(x0, y); else ctx.lineTo(x0, y);
     ctx.lineTo(x1, y + 15);
   }
@@ -561,6 +561,42 @@ function drawTail(ctx, scene) {
   ctx.fillStyle = "#ffd23e";
   ctx.beginPath(); ctx.arc(0, 66, 6, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = "#7a4a00"; ctx.lineWidth = 2.5; ctx.stroke();
+}
+
+// The one-sentence twist, drawn on the wings themselves: flood the terraces
+// and the heavy water drags you down; rain it off and you climb. Two fat
+// arrows + labels, readable at thumbnail size, clear of every HUD panel.
+function drawMechanicArrows(ctx, scene) {
+  const tag = (x, y, dir, text, accent) => {
+    ctx.save();
+    ctx.translate(x, y);
+    // Fat arrow shaft + head pointing dir (+1 down / -1 up).
+    ctx.fillStyle = accent;
+    ctx.strokeStyle = "rgba(6,24,16,0.95)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-11, -dir * 34);
+    ctx.lineTo(11, -dir * 34);
+    ctx.lineTo(11, dir * 6);
+    ctx.lineTo(30, dir * 6);
+    ctx.lineTo(0, dir * 44);
+    ctx.lineTo(-30, dir * 6);
+    ctx.lineTo(-11, dir * 6);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Label pill stacked on the tail side of the arrow, clear of HUD panels.
+    ctx.font = "900 20px system-ui, sans-serif";
+    const w = ctx.measureText(text).width + 28;
+    const py = -dir * 62;
+    ctx.fillStyle = "rgba(6,20,24,0.92)";
+    ctx.strokeStyle = accent; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(-w / 2, py - 18, w, 36, 12); ctx.fill(); ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(text, 0, py + 7);
+    ctx.restore();
+  };
+  tag(-212, -104, 1, "FLOOD = DIVE ▼", "#54d8ff");
+  tag(178, -104, -1, "RAIN = CLIMB ▲", "#8dff57");
 }
 
 function shade(hex, amt) {
