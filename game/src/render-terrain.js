@@ -28,7 +28,7 @@ export function drawTerrain(ctx, W, H, world, flight, scene, time) {
   drawPetakFields(ctx, W, H, world, flight, scene, time);
   drawVillagesAndPalms(ctx, W, H, flight, scene, time);
   drawLakesAndRunways(ctx, W, H, world, flight, scene, time);
-  drawTargetRings(ctx, W, H, world, flight, time);
+  drawTargetRings(ctx, W, H, world, flight, time, scene);
   if (flight.raining) drawRainColumns(ctx, W, H, flight, time);
   if (flight.scooping) drawScoopSpray(ctx, W, H, flight, time);
 }
@@ -48,7 +48,7 @@ function drawPatchwork(ctx, W, H, flight, scene) {
     ? ["#1c5c34", "#256b3a", "#6a5a1e", "#14456e", "#2f7a3a", "#1a4a2e"]
     : scene === "storm"
       ? ["#2f7a44", "#3d8a4a", "#a8842a", "#2a7a9e", "#57a04a", "#256b3a"]
-      : ["#3fa34d", "#57b84a", "#e8a91c", "#35b6dd", "#79c93f", "#2e8a3e", "#a4d84e", "#c9b83a"];
+      : ["#2e7a3e", "#3d8a42", "#c98f16", "#2a8ab0", "#4c9a3e", "#226b34", "#6aa83e", "#a89830"];
   const seg = Math.floor(flight.z / 900);
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -201,14 +201,6 @@ function drawLakesAndRunways(ctx, W, H, world, flight, scene, time) {
     ctx.beginPath(); ctx.ellipse(x, y, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = "rgba(230,252,255,0.75)"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(x, y, w / 2, h / 2, 0, Math.PI * 1.08, Math.PI * 1.62); ctx.stroke();
-    if (t > 0.15) {
-      ctx.font = `900 ${Math.round(14 + t * 20)}px system-ui, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.lineWidth = 5; ctx.strokeStyle = "rgba(0,30,50,0.85)";
-      ctx.strokeText(`${lake.name} — F SENDOK`, x, y - h * 0.66);
-      ctx.fillStyle = "#d8f8ff";
-      ctx.fillText(`${lake.name} — F SENDOK`, x, y - h * 0.66);
-    }
   }
   for (const runway of world.runways) {
     const { x, y, t, dz } = projectToScreen(W, H, flight, runway.lane, runway.z);
@@ -249,30 +241,61 @@ function drawLakesAndRunways(ctx, W, H, world, flight, scene, time) {
       ctx.beginPath(); ctx.arc(x + lx, ly, 3 + t * 4, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
-    if (t > 0.18) {
-      // Label pill left of the strip, clear of nose and ring.
-      const lx = x - w * 0.62 - 104, ly = topY + (botY - topY) * 0.36;
-      ctx.fillStyle = "rgba(8,22,26,0.85)";
-      ctx.strokeStyle = "#ffd23e"; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.roundRect(lx - 92, ly - 19, 184, 38, 10); ctx.fill(); ctx.stroke();
-      ctx.font = "900 19px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText("LANDASAN SAWAH ▸", lx, ly + 7);
-    }
   }
   for (const gate of world.gates) {
     const { x, y, t, dz } = projectToScreen(W, H, flight, gate.lane, gate.z);
     if (dz < -300 || dz > 6500 || t < 0.1) continue;
     drawSplitGate(ctx, x, y, 44 + t * 210, scene);
-    if (t > 0.24) {
-      ctx.font = "900 16px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.lineWidth = 5; ctx.strokeStyle = "rgba(20,8,0,0.85)";
-      ctx.strokeText("CANDI BENTAR", x, y + 24);
-      ctx.fillStyle = "#ffe98a";
-      ctx.fillText("CANDI BENTAR", x, y + 24);
-    }
+  }
+}
+
+// World labels drawn AFTER the aircraft (called from main.js) so no sprite can
+// ever occlude them; each pill sits clear of HUD panels with a leader line to
+// the thing it names.
+export function drawWorldLabels(ctx, W, H, world, flight) {
+  const pill = (cx, cy, text, accent) => {
+    ctx.font = "900 19px system-ui, sans-serif";
+    const w = ctx.measureText(text).width + 34;
+    ctx.fillStyle = "rgba(6,20,24,0.88)";
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - 20, w, 40, 11); ctx.fill(); ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(text, cx, cy + 7);
+    return w;
+  };
+  const leader = (x0, y0, x1, y1, accent) => {
+    ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.setLineDash([7, 6]);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = accent;
+    ctx.beginPath(); ctx.arc(x1, y1, 5, 0, Math.PI * 2); ctx.fill();
+  };
+  for (const lake of world.lakes) {
+    const { x, y, t, dz } = projectToScreen(W, H, flight, lake.lane, lake.z);
+    if (dz < -700 || dz > 7000 || t <= 0.15) continue;
+    const lx = Math.max(300, Math.min(W - 320, x));
+    const ly = Math.max(150, y - (18 + t * 116) * 0.66 - 34);
+    leader(lx, ly + 20, x, y - 10, "#7ce8ff");
+    pill(lx, ly, `${lake.name} — F SENDOK`, "#7ce8ff");
+  }
+  for (const runway of world.runways) {
+    const { x, y, t, dz } = projectToScreen(W, H, flight, runway.lane, runway.z);
+    if (dz < -500 || dz > 7000 || t <= 0.18) continue;
+    // Pill parked left of the nose, above the left terrace wing.
+    const lx = Math.max(310, Math.min(W / 2 - 330, x - 330));
+    const ly = Math.max(352, Math.min(H - 250, y - 35));
+    leader(lx + 96, ly + 8, x - 30, y - 40, "#ffd23e");
+    pill(lx, ly, "LANDASAN SAWAH ▸", "#ffd23e");
+  }
+  for (const gate of world.gates) {
+    const { x, y, t, dz } = projectToScreen(W, H, flight, gate.lane, gate.z);
+    if (dz < -300 || dz > 6500 || t <= 0.24) continue;
+    const size = 44 + t * 210;
+    const lx = Math.max(300, Math.min(W - 330, x));
+    const ly = Math.max(150, y - size - 30);
+    leader(lx, ly + 20, x, y - size * 0.72, "#ffb060");
+    pill(lx, ly, "CANDI BENTAR", "#ffb060");
   }
 }
 
@@ -351,7 +374,7 @@ function drawPalm(ctx, cx, baseY, size, sway, scene) {
   ctx.lineCap = "butt";
 }
 
-function drawTargetRings(ctx, W, H, world, flight, time) {
+function drawTargetRings(ctx, W, H, world, flight, time, scene) {
   const ahead = world.rings.filter((r) => r.z - flight.z > -120 && r.z - flight.z < 5200)
     .sort((a, b) => b.z - a.z);
   ahead.forEach((ring, idx) => {
@@ -377,7 +400,7 @@ function drawTargetRings(ctx, W, H, world, flight, time) {
       ctx.fill();
     }
     ctx.restore();
-    if (isNext && t > 0.14) {
+    if (isNext && t > 0.14 && scene !== "menu") {
       ctx.font = `900 ${Math.round(17 + t * 16)}px system-ui, sans-serif`;
       ctx.textAlign = "center";
       ctx.lineWidth = 6; ctx.strokeStyle = "rgba(40,20,0,0.9)";

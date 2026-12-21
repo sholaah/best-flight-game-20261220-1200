@@ -7,43 +7,55 @@
 
 export function drawTerraceWingPlane(ctx, W, H, flight, scene, time, pilotColor) {
   const cx = W / 2 + flight.bank * 40;
-  const cy = H * 0.594 - flight.pitch * 22 + Math.sin(time * 2.1) * 3;
+  const cy = H * 0.588 - flight.pitch * 22 + Math.sin(time * 2.1) * 3;
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(flight.bank * 0.26);
+  ctx.scale(1.13, 1.13); // hero sprite: terrace wings are the largest element
 
   // Soft shadow on the golden field below.
-  ctx.fillStyle = "rgba(0,24,10,0.38)";
-  ctx.beginPath(); ctx.ellipse(18, 158, W * 0.30, 30, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(0,24,10,0.42)";
+  ctx.beginPath(); ctx.ellipse(18, 168, W * 0.32, 32, 0, 0, Math.PI * 2); ctx.fill();
 
   drawTerraceWing(ctx, -1, flight, scene, time);
   drawTerraceWing(ctx, 1, flight, scene, time);
   if (flight.raining) drawTrailingRain(ctx, time);
+  drawEngines(ctx, flight, scene, time);
   drawFuselage(ctx, flight, scene, time, pilotColor);
   drawTail(ctx, scene);
   ctx.restore();
 }
 
 // Step colours: green crop dominates every step; only steps 0-1 carry water.
+// Wing greens are deliberately BRIGHTER and more yellow than the terrain
+// patchwork below, so the stepped wings pop off the valley in one second.
 const STEP_GREENS = {
-  cover: ["#4da653", "#5cb84a", "#79c93f", "#3e9e46", "#a4d84e"],
-  storm: ["#3d7a4a", "#478a44", "#5da03e", "#357a3e", "#84b84a"],
-  night: ["#1e5230", "#256636", "#2f7a34", "#1c5c30", "#4a7a2e"],
-  menu: ["#4da653", "#5cb84a", "#79c93f", "#3e9e46", "#a4d84e"],
+  cover: ["#4ecb4e", "#63dd3d", "#8ded34", "#3fbc4c", "#c4f24d"],
+  storm: ["#43a354", "#55b84a", "#74cc42", "#3a9e4a", "#9ede52"],
+  night: ["#2a7a3c", "#359248", "#46a83e", "#2a7a3c", "#67b83e"],
+  menu: ["#4ecb4e", "#63dd3d", "#8ded34", "#3fbc4c", "#c4f24d"],
 };
 
 function drawTerraceWing(ctx, side, flight, scene, time) {
   const steps = 5;
-  const rootX = side * 36, tipX = side * 454;
+  const rootX = side * 34, tipX = side * 462;
   const greens = STEP_GREENS[scene] || STEP_GREENS.cover;
+  // Dark structural spar under all five steps: one wing, not five floating panels.
+  ctx.fillStyle = scene === "night" ? "#12241a" : "#1d3a24";
+  ctx.beginPath();
+  ctx.moveTo(rootX, -58);
+  ctx.lineTo(tipX, 48);
+  ctx.lineTo(tipX, 118);
+  ctx.lineTo(rootX, 74);
+  ctx.closePath(); ctx.fill();
   // Tip first so each higher inner step overlaps the riser below it.
   for (let i = steps - 1; i >= 0; i--) {
     const x0 = rootX + (tipX - rootX) * (i / steps);
     const x1 = rootX + (tipX - rootX) * ((i + 1) / steps);
-    const frontY = -52 + i * 23;            // terraces step DOWN toward the tip
-    const chord = 96 - i * 9;               // wing narrows toward the tip
+    const frontY = -66 + i * 27;            // terraces step DOWN toward the tip
+    const chord = 126 - i * 12;             // deep chord: wings dominate frame
     const backY = frontY + chord;
-    const slope = 13;                       // sweep-back across one step
+    const slope = 15;                       // sweep-back across one step
 
     // Thick dark stone retaining wall under the back (trailing) edge.
     ctx.fillStyle = scene === "night" ? "#1c130c" : "#2e2015";
@@ -79,14 +91,18 @@ function drawTerraceWing(ctx, side, flight, scene, time) {
     ctx.lineTo(x1, backY + slope);
     ctx.lineTo(x0, backY);
     ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = "rgba(14,44,18,0.95)";
-    ctx.lineWidth = 6;
+    // Warm rim-light halo separates wing from terrain; dark outline on top.
+    ctx.strokeStyle = "rgba(255,238,170,0.5)";
+    ctx.lineWidth = 13;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(10,38,16,0.98)";
+    ctx.lineWidth = 7;
     ctx.stroke();
 
-    // Water mirror ONLY on the two inner (upper) steps, and never wall-to-wall:
-    // green bunds frame it, seedlings poke through, so it reads as flooded sawah.
-    if (i === 0 || i === 1) {
-      const inset = i === 0 ? 0.16 : 0.30;
+    // Water mirrors on the three inner (upper) steps, never wall-to-wall:
+    // green bunds frame them, seedlings poke through, reads as flooded sawah.
+    if (i <= 2) {
+      const inset = i === 0 ? 0.14 : i === 1 ? 0.24 : 0.38;
       const wx0 = x0 + (x1 - x0) * inset, wx1 = x1 - (x1 - x0) * 0.10;
       const wGrad = ctx.createLinearGradient(wx0, frontY, wx0, backY);
       wGrad.addColorStop(0, scene === "night" ? "#2a7ab8" : "#9feaff");
@@ -108,6 +124,18 @@ function drawTerraceWing(ctx, side, flight, scene, time) {
       ctx.lineTo(gx + side * 6, backY - 20);
       ctx.lineTo(gx - side * 12, backY - 24);
       ctx.closePath(); ctx.fill();
+      // Star sparkles on the mirror: unmistakable water glint at thumbnail size.
+      ctx.strokeStyle = "rgba(255,255,240,0.98)";
+      ctx.lineWidth = 3.4; ctx.lineCap = "round";
+      ctx.beginPath();
+      for (let sIdx = 0; sIdx < 3; sIdx++) {
+        const px = wx0 + (wx1 - wx0) * (0.28 + sIdx * 0.24);
+        const py = frontY + 34 + sIdx * 22 + slope * (0.28 + sIdx * 0.24);
+        const r = 9 - sIdx * 1.6;
+        ctx.moveTo(px - r, py); ctx.lineTo(px + r, py);
+        ctx.moveTo(px, py - r); ctx.lineTo(px, py + r);
+      }
+      ctx.stroke(); ctx.lineCap = "butt";
     }
 
     // Bright green front bund (the grassy lip of each terrace).
@@ -122,8 +150,8 @@ function drawTerraceWing(ctx, side, flight, scene, time) {
     // Contour crop rows + seedling tufts across the whole step.
     drawSeedlings(ctx, x0, x1, frontY, backY, slope, side, scene, i);
 
-    if (i === 2) drawWingFarmer(ctx, (x0 + x1) / 2, frontY + chord * 0.55, 1.25, time);
-    if (i === 4) drawWingFarmer(ctx, (x0 + x1) / 2, frontY + chord * 0.5, 0.85, time + 2);
+    if (i === 2) drawWingFarmer(ctx, (x0 + x1) / 2, frontY + chord * 0.58, 0.95, time);
+    if (i === 4) drawWingFarmer(ctx, (x0 + x1) / 2, frontY + chord * 0.52, 0.7, time + 2);
     if (i === 3) drawWingHut(ctx, (x0 + x1) / 2, frontY + 30, side);
     if (i === 1) drawWingPalm(ctx, x0 + (x1 - x0) * 0.22, frontY + 26, side, time);
   }
@@ -136,9 +164,9 @@ function drawTerraceWing(ctx, side, flight, scene, time) {
   for (let i = 0; i < steps; i++) {
     const x0 = rootX + (tipX - rootX) * (i / steps);
     const x1 = rootX + (tipX - rootX) * ((i + 1) / steps);
-    const y = -52 + i * 23 + 7;
+    const y = -66 + i * 27 + 8;
     if (i === 0) ctx.moveTo(x0, y); else ctx.lineTo(x0, y);
-    ctx.lineTo(x1, y + 13);
+    ctx.lineTo(x1, y + 15);
   }
   ctx.stroke();
   ctx.lineCap = "butt";
@@ -148,7 +176,7 @@ function drawTerraceWing(ctx, side, flight, scene, time) {
   ctx.shadowColor = side < 0 ? "#ff4444" : "#44ff88";
   ctx.shadowBlur = 22;
   ctx.fillStyle = side < 0 ? "#ff6666" : "#66ff99";
-  ctx.beginPath(); ctx.arc(tipX, 66, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(tipX, 96, 10, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
@@ -277,102 +305,207 @@ function drawWingPalm(ctx, x, y, side, time) {
   ctx.lineCap = "butt";
 }
 
-// Fuselage from behind-above: small nose far away, widening toward the viewer.
+// Twin turbofan nacelles under the terrace wing roots, seen from behind-above:
+// silver intake lip, dark fan disc with blades, pylon, hot exhaust glow.
+function drawEngines(ctx, flight, scene, time) {
+  for (const side of [-1, 1]) {
+    const ex = side * 152, ey = 82;
+    // Pylon up into the wing root.
+    ctx.fillStyle = scene === "night" ? "#5a6a76" : "#c8d4dc";
+    ctx.beginPath();
+    ctx.moveTo(ex - 13, ey - 26); ctx.lineTo(ex + 13, ey - 26);
+    ctx.lineTo(ex + side * 22, ey - 66); ctx.lineTo(ex - side * 4, ey - 66);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(20,40,52,0.8)"; ctx.lineWidth = 3; ctx.stroke();
+    // Nacelle body, long axis pointing away (toward horizon).
+    const nac = ctx.createLinearGradient(ex - 34, 0, ex + 34, 0);
+    nac.addColorStop(0, scene === "night" ? "#46545e" : "#8fa4b2");
+    nac.addColorStop(0.5, scene === "night" ? "#93a8b6" : "#f4f9fc");
+    nac.addColorStop(1, scene === "night" ? "#384650" : "#748a99");
+    ctx.fillStyle = nac;
+    ctx.beginPath(); ctx.ellipse(ex, ey, 41, 60, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(16,36,48,0.92)"; ctx.lineWidth = 4.5; ctx.stroke();
+    // Teal livery band around the nacelle.
+    ctx.fillStyle = "#0e7a8a";
+    ctx.beginPath(); ctx.ellipse(ex, ey + 20, 40, 17, 0, 0, Math.PI); ctx.fill();
+    // Intake: dark fan disc + spinning blades + hub, at the far end.
+    ctx.fillStyle = "#101c26";
+    ctx.beginPath(); ctx.ellipse(ex, ey - 44, 30, 18, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#e8f2f8"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(ex, ey - 44, 30, 18, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "rgba(190,220,238,0.9)"; ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath();
+    for (let b = 0; b < 6; b++) {
+      const a = time * (10 + flight.throttle * 26) + b * Math.PI / 3;
+      ctx.moveTo(ex, ey - 44);
+      ctx.lineTo(ex + Math.cos(a) * 25, ey - 44 + Math.sin(a) * 14);
+    }
+    ctx.stroke(); ctx.lineCap = "butt";
+    ctx.fillStyle = "#ffd23e";
+    ctx.beginPath(); ctx.arc(ex, ey - 44, 6.5, 0, Math.PI * 2); ctx.fill();
+    // Exhaust glow at the near end.
+    ctx.save();
+    ctx.shadowColor = "#ff8a30"; ctx.shadowBlur = 22;
+    ctx.fillStyle = `rgba(255,${140 + Math.round(flight.throttle * 60)},50,0.95)`;
+    ctx.beginPath(); ctx.ellipse(ex, ey + 52, 18, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// Fuselage from behind-above: a proper white airliner — narrow nose far away,
+// widening toward the viewer, teal/red livery, lit cabin windows both sides.
 function drawFuselage(ctx, flight, scene, time, pilotColor) {
-  const body = ctx.createLinearGradient(-54, 0, 54, 0);
-  body.addColorStop(0, scene === "night" ? "#4a3428" : "#7a3e20");
-  body.addColorStop(0.5, scene === "night" ? "#9a683c" : "#f09a44");
-  body.addColorStop(1, scene === "night" ? "#3c2a20" : "#5e3016");
+  const body = ctx.createLinearGradient(-56, 0, 56, 0);
+  if (scene === "night") {
+    body.addColorStop(0, "#54626e"); body.addColorStop(0.5, "#b9c9d4"); body.addColorStop(1, "#46545e");
+  } else {
+    body.addColorStop(0, "#9db2c0"); body.addColorStop(0.38, "#ffffff");
+    body.addColorStop(0.62, "#eef6fa"); body.addColorStop(1, "#7e96a6");
+  }
   ctx.fillStyle = body;
   ctx.beginPath();
-  ctx.moveTo(-15, -132);                        // nose, far and narrow
-  ctx.quadraticCurveTo(-34, -88, -40, -38);
-  ctx.quadraticCurveTo(-54, 6, -50, 52);        // wing-root shoulders
-  ctx.quadraticCurveTo(-46, 96, -34, 118);      // tail cone, near viewer
-  ctx.lineTo(34, 118);
-  ctx.quadraticCurveTo(46, 96, 50, 52);
-  ctx.quadraticCurveTo(54, 6, 40, -38);
-  ctx.quadraticCurveTo(34, -88, 15, -132);
-  ctx.quadraticCurveTo(0, -142, -15, -132);
+  ctx.moveTo(-19, -126);                        // nose, far and narrow
+  ctx.quadraticCurveTo(-44, -84, -53, -36);
+  ctx.quadraticCurveTo(-69, 4, -64, 52);        // wing-root shoulders, wide body
+  ctx.quadraticCurveTo(-59, 96, -42, 120);      // tail cone, near viewer
+  ctx.lineTo(42, 120);
+  ctx.quadraticCurveTo(59, 96, 64, 52);
+  ctx.quadraticCurveTo(69, 4, 53, -36);
+  ctx.quadraticCurveTo(44, -84, 19, -126);
+  ctx.quadraticCurveTo(0, -138, -19, -126);
   ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = "rgba(40,18,6,0.92)"; ctx.lineWidth = 4; ctx.stroke();
+  ctx.strokeStyle = "rgba(14,36,50,0.94)"; ctx.lineWidth = 4.5; ctx.stroke();
 
   // Wing-root fairings where terrace wings bolt on mid-fuselage.
   for (const side of [-1, 1]) {
-    ctx.fillStyle = scene === "night" ? "#5a3c26" : "#a85e28";
+    ctx.fillStyle = scene === "night" ? "#7e96a6" : "#dce9f0";
     ctx.beginPath();
-    ctx.ellipse(side * 50, 16, 22, 40, side * 0.35, 0, Math.PI * 2);
+    ctx.ellipse(side * 51, 14, 21, 42, side * 0.35, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "rgba(40,18,6,0.7)"; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = "rgba(14,36,50,0.65)"; ctx.lineWidth = 3; ctx.stroke();
   }
 
-  // Bamboo panel bands + rivets: built, not spawned.
-  ctx.strokeStyle = "rgba(70,36,14,0.65)"; ctx.lineWidth = 3;
-  for (const [y, half] of [[-96, 27], [-18, 47], [44, 50], [92, 42]]) {
+  // Livery cheatlines sweeping nose-to-tail along both flanks.
+  for (const side of [-1, 1]) {
+    ctx.strokeStyle = "#0e7a8a"; ctx.lineWidth = 9; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(side * 23, -112);
+    ctx.quadraticCurveTo(side * 52, -36, side * 60, 40);
+    ctx.quadraticCurveTo(side * 57, 92, side * 39, 116);
+    ctx.stroke();
+    ctx.strokeStyle = "#d92b3a"; ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(side * 26, -106);
+    ctx.quadraticCurveTo(side * 55, -36, side * 63, 40);
+    ctx.quadraticCurveTo(side * 60, 90, side * 42, 114);
+    ctx.stroke(); ctx.lineCap = "butt";
+  }
+
+  // Lit cabin windows in two rows following the fuselage taper.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 9; i++) {
+      const y = -70 + i * 21;
+      const half = 44 + Math.sin((i / 8) * Math.PI) * 16;
+      const wx = side * (half - 8);
+      ctx.fillStyle = scene === "night" ? "#ffd98a" : "#17384c";
+      ctx.beginPath(); ctx.roundRect(wx - 4.5, y - 6, 9, 12, 4); ctx.fill();
+      ctx.fillStyle = "rgba(255,220,150,0.95)";
+      ctx.beginPath(); ctx.roundRect(wx - 2.6, y - 4, 5.2, 8, 2.6); ctx.fill();
+    }
+    // Cabin door outline fore and aft.
+    ctx.strokeStyle = "rgba(30,60,80,0.75)"; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.roundRect(side * 36 - 7, -90, 14, 30, 6); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(side * 46 - 7, 76, 14, 32, 6); ctx.stroke();
+  }
+
+  // Panel bands + rivets near the tail cone.
+  ctx.strokeStyle = "rgba(40,70,92,0.55)"; ctx.lineWidth = 3;
+  for (const [y, half] of [[-18, 47], [44, 50], [92, 42]]) {
     ctx.beginPath();
     ctx.moveTo(-half, y);
     ctx.quadraticCurveTo(0, y + 13, half, y);
     ctx.stroke();
   }
-  ctx.fillStyle = "rgba(255,220,160,0.9)";
-  for (let i = 0; i < 9; i++) {
-    ctx.beginPath(); ctx.arc(-36 + i * 9, 104, 2.6, 0, Math.PI * 2); ctx.fill();
-  }
-  // Songket spine stripe, tapering with perspective.
-  ctx.fillStyle = "#b81f3c";
+  // Spine stripe in livery red with gold songket diamonds.
+  ctx.fillStyle = "#d92b3a";
   ctx.beginPath();
-  ctx.moveTo(-5, -128); ctx.lineTo(5, -128); ctx.lineTo(12, 116); ctx.lineTo(-12, 116);
+  ctx.moveTo(-4, -132); ctx.lineTo(4, -132); ctx.lineTo(10, 118); ctx.lineTo(-10, 118);
   ctx.closePath(); ctx.fill();
   ctx.fillStyle = "#ffd23e";
-  for (let y = -112; y < 112; y += 24) {
-    const s = 3.4 + (y + 112) * 0.018;
+  for (let y = -104; y < 112; y += 26) {
+    const s = 3 + (y + 104) * 0.016;
     ctx.save(); ctx.translate(0, y); ctx.rotate(Math.PI / 4);
     ctx.fillRect(-s, -s, s * 2, s * 2); ctx.restore();
   }
 
-  // Canopy dome, pilot helmet, instrument glow, glass glint.
-  const canopy = ctx.createRadialGradient(-10, -72, 5, 0, -56, 56);
-  canopy.addColorStop(0, "rgba(220,252,255,0.97)");
-  canopy.addColorStop(0.55, "rgba(90,190,220,0.78)");
-  canopy.addColorStop(1, "rgba(18,64,94,0.92)");
-  ctx.fillStyle = canopy;
-  ctx.beginPath(); ctx.ellipse(0, -60, 27, 43, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "rgba(10,40,60,0.92)"; ctx.lineWidth = 4; ctx.stroke();
-  ctx.fillStyle = pilotColor || "#ffb347";
-  ctx.beginPath(); ctx.arc(0, -52, 13, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#20303c";
-  ctx.beginPath(); ctx.ellipse(0, -56, 10, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "rgba(255,190,80,0.95)";
-  for (const [dx, dy] of [[-15, -28], [0, -24], [15, -28]]) {
-    ctx.beginPath(); ctx.arc(dx, dy, 4.2, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 4.5; ctx.lineCap = "round";
-  ctx.beginPath(); ctx.arc(-7, -70, 23, Math.PI * 1.02, Math.PI * 1.42); ctx.stroke();
-  ctx.lineCap = "butt";
-
-  // Engine glow at the far nose + propeller blur disc.
-  ctx.save();
-  ctx.shadowColor = "#ff8a30"; ctx.shadowBlur = 24;
-  ctx.fillStyle = "rgba(255,150,50,0.92)";
-  ctx.beginPath(); ctx.ellipse(-27, -104, 7, 13, 0.3, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(27, -104, 7, 13, -0.3, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  const propR = 62 + flight.throttle * 26;
-  ctx.save();
-  ctx.globalAlpha = 0.30 + flight.throttle * 0.3;
-  ctx.fillStyle = "#e8f4fa";
-  ctx.beginPath(); ctx.ellipse(0, -138, propR, 14, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 0.88;
-  ctx.strokeStyle = "#2c2018"; ctx.lineWidth = 7; ctx.lineCap = "round";
-  const a = time * (14 + flight.throttle * 30);
+  // Flight-deck glass: dark wraparound cockpit band near the nose, segmented
+  // panes, pilot silhouettes, instrument glow, hard sun glint.
+  const glass = ctx.createLinearGradient(-30, -118, 30, -78);
+  glass.addColorStop(0, "#bfeaff");
+  glass.addColorStop(0.45, "#2a7aa8");
+  glass.addColorStop(1, "#0c2c44");
+  ctx.fillStyle = glass;
   ctx.beginPath();
-  ctx.moveTo(Math.cos(a) * -propR, -138 + Math.sin(a) * 11);
-  ctx.lineTo(Math.cos(a) * propR, -138 - Math.sin(a) * 11);
+  ctx.moveTo(-36, -76);
+  ctx.quadraticCurveTo(-38, -106, -16, -118);
+  ctx.quadraticCurveTo(0, -123, 16, -118);
+  ctx.quadraticCurveTo(38, -106, 36, -76);
+  ctx.quadraticCurveTo(0, -65, -36, -76);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(8,30,46,0.95)"; ctx.lineWidth = 4; ctx.stroke();
+  // Pane mullions.
+  ctx.strokeStyle = "rgba(10,34,52,0.9)"; ctx.lineWidth = 3.4;
+  ctx.beginPath();
+  for (const mx of [-18, 0, 18]) {
+    ctx.moveTo(mx, -117 + Math.abs(mx) * 0.28);
+    ctx.lineTo(mx * 1.12, -74);
+  }
   ctx.stroke();
+  // Two pilot helmets behind the glass.
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = pilotColor || "#ffb347";
+    ctx.beginPath(); ctx.arc(side * 14, -88, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#0e1c28";
+    ctx.beginPath(); ctx.ellipse(side * 14, -90, 6.2, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(190,240,255,0.9)";
+    ctx.beginPath(); ctx.ellipse(side * 12, -92, 2.4, 1.6, -0.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = "rgba(255,196,84,0.98)";
+  for (const dx of [-21, -7, 7, 21]) {
+    ctx.beginPath(); ctx.arc(dx, -76, 3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(255,255,255,0.92)"; ctx.lineWidth = 4.5; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-28, -104); ctx.quadraticCurveTo(-16, -114, -3, -116); ctx.stroke();
+  ctx.lineCap = "butt";
+  // Nose radome tip + landing-light glints.
+  ctx.fillStyle = "#d92b3a";
+  ctx.beginPath(); ctx.ellipse(0, -129, 10, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(90,10,20,0.8)"; ctx.lineWidth = 2.6; ctx.stroke();
+  ctx.save();
+  ctx.shadowColor = "#fff2c0"; ctx.shadowBlur = 16;
+  ctx.fillStyle = "#fff8dc";
+  for (const side of [-1, 1]) {
+    ctx.beginPath(); ctx.arc(side * 31, -108, 3.8, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
-  ctx.fillStyle = "#ffd23e";
-  ctx.beginPath(); ctx.arc(0, -138, 10, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "#7a4a00"; ctx.lineWidth = 3; ctx.stroke();
+  // Airline titles running nose-to-tail on both flanks.
+  ctx.fillStyle = "#0a5a6e";
+  ctx.font = "900 17px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side * 30, 18);
+    ctx.rotate(side * Math.PI / 2);
+    ctx.fillText("SUBAK AIR", 0, 6);
+    ctx.restore();
+  }
+  // Dorsal antenna: modern airliner furniture.
+  ctx.fillStyle = scene === "night" ? "#8fa4b2" : "#e6f0f5";
+  ctx.beginPath(); ctx.ellipse(0, -44, 7, 15, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(30,60,80,0.6)"; ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.fillStyle = "#d92b3a";
+  ctx.beginPath();
+  ctx.moveTo(-3, 30); ctx.lineTo(0, 8); ctx.lineTo(3, 30); ctx.closePath(); ctx.fill();
 }
 
 // Tail near the viewer: green terrace stabiliser + big split candi-bentar fin.
@@ -403,30 +536,30 @@ function drawTail(ctx, scene) {
   // Split-gate fin: two brick towers with a gap, rising toward the canopy.
   for (const side of [-1, 1]) {
     const grad = ctx.createLinearGradient(side * 6, 0, side * 42, 0);
-    grad.addColorStop(0, scene === "night" ? "#4a3040" : "#9a4a30");
-    grad.addColorStop(1, scene === "night" ? "#2c1e28" : "#5e2a1c");
+    grad.addColorStop(0, scene === "night" ? "#14505e" : "#1299ad");
+    grad.addColorStop(1, scene === "night" ? "#0a2e3a" : "#0a5a6e");
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(side * 5, 128);
-    ctx.lineTo(side * 46, 128);
-    ctx.lineTo(side * 34, 84);
-    ctx.lineTo(side * 22, 56);
-    ctx.lineTo(side * 10, 48);
-    ctx.lineTo(side * 5, 68);
+    ctx.lineTo(side * 40, 128);
+    ctx.lineTo(side * 30, 92);
+    ctx.lineTo(side * 19, 70);
+    ctx.lineTo(side * 9, 64);
+    ctx.lineTo(side * 5, 82);
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = "#ffd23e"; ctx.lineWidth = 3; ctx.stroke();
     // Tiered brick notches.
     ctx.strokeStyle = "rgba(255,214,120,0.65)"; ctx.lineWidth = 2.5;
-    for (let i = 0; i < 4; i++) {
-      const y = 112 - i * 20;
+    for (let i = 0; i < 3; i++) {
+      const y = 114 - i * 18;
       ctx.beginPath();
       ctx.moveTo(side * 7, y);
-      ctx.lineTo(side * (38 - i * 5), y - 4);
+      ctx.lineTo(side * (33 - i * 5), y - 4);
       ctx.stroke();
     }
   }
   ctx.fillStyle = "#ffd23e";
-  ctx.beginPath(); ctx.arc(0, 50, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 66, 6, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = "#7a4a00"; ctx.lineWidth = 2.5; ctx.stroke();
 }
 

@@ -27,6 +27,24 @@ export function drawSky(ctx, W, H, scene, time, bank) {
   ctx.fillRect(0, 0, W, H * 0.55);
   ctx.fillStyle = scene === "night" ? "#e8efff" : "#ffe3a8";
   ctx.beginPath(); ctx.arc(sunX, sunY, scene === "night" ? 32 : 42, 0, Math.PI * 2); ctx.fill();
+  // Painterly god-rays fanning from the low sun across the valley.
+  if (scene !== "night") {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 5; i++) {
+      const a0 = 0.35 + i * 0.34, spread = 0.10;
+      const ray = ctx.createLinearGradient(sunX, sunY, sunX + Math.cos(a0) * 760, sunY + Math.sin(a0) * 760);
+      ray.addColorStop(0, "rgba(255,196,110,0.20)");
+      ray.addColorStop(1, "rgba(255,170,80,0)");
+      ctx.fillStyle = ray;
+      ctx.beginPath();
+      ctx.moveTo(sunX, sunY);
+      ctx.lineTo(sunX + Math.cos(a0 - spread) * 780, sunY + Math.sin(a0 - spread) * 780);
+      ctx.lineTo(sunX + Math.cos(a0 + spread) * 780, sunY + Math.sin(a0 + spread) * 780);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
 
   if (scene === "night") drawStars(ctx, W, H, time);
 

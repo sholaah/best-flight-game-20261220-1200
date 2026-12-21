@@ -9,7 +9,7 @@ import {
   currentWeather, currentMission, nextMission, reportDeed,
 } from "./world-terraces.js";
 import { drawSky } from "./render-sky.js";
-import { drawTerrain } from "./render-terrain.js";
+import { drawTerrain, drawWorldLabels } from "./render-terrain.js";
 import { drawTerraceWingPlane } from "./render-plane.js";
 import { drawHud, drawStartScreen, drawGameOver } from "./render-hud.js";
 import { createInput } from "./input-controls.js";
@@ -211,6 +211,7 @@ function render(time) {
   drawSky(ctx, W, H, scene, time, game.flight.bank);
   drawTerrain(ctx, W, H, game.world, game.flight, scene, time);
   drawTerraceWingPlane(ctx, W, H, game.flight, scene, time, game.pilot.color);
+  if (game.mode !== "menu") drawWorldLabels(ctx, W, H, game.world, game.flight);
   const hudState = {
     flight: game.flight, world: game.world, score: game.score, pilot: game.pilot,
     upgrades: game.upgrades, mission: currentMission(game.world),
@@ -252,4 +253,4 @@ if (shot) {
 }
 
 // Exposed for verification: counts come from the data tables, not from copy.
-window.__SAYAP_SUBAK__ = { counts: { ...CONTENT_COUNTS, ...MISSION_COUNTS }, version: "v1" };
+window.__SAYAP_SUBAK__ = { counts: { ...CONTENT_COUNTS, ...MISSION_COUNTS }, version: "v2" };
